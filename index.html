@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scholar Reader — Lecteur EPUB</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1a1a2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-deep:      #1a1a2e;
+      --bg-panel:     #16213e;
+      --bg-surface:   #0f3460;
+      --bg-page:      #FAFAF7;
+      --bg-warm:      #F4F1EC;
+      --bg-sidebar:   #f0ede6;
+
+      --text-primary: #1C1C1E;
+      --text-muted:   #6B6B76;
+      --text-faint:   #9B9BA5;
+      --text-inverse: #F4F1EC;
+      --text-inv-muted: rgba(244,241,236,0.55);
+
+      --accent:       #C87941;
+      --accent-hover: #E08A4A;
+      --accent-soft:  rgba(200,121,65,0.1);
+      --accent-glow:  rgba(200,121,65,0.25);
+
+      --border:       rgba(28,28,30,0.08);
+      --border-light: rgba(28,28,30,0.05);
+      --border-inv:   rgba(255,255,255,0.08);
+
+      --shadow-sm:    0 1px 3px rgba(0,0,0,0.06);
+      --shadow-md:    0 4px 16px rgba(0,0,0,0.08);
+      --shadow-lg:    0 8px 40px rgba(0,0,0,0.12);
+      --shadow-page:  0 1px 4px rgba(0,0,0,0.04), 0 8px 32px rgba(0,0,0,0.06);
+
+      --font-display: 'Source Serif 4', 'Palatino Linotype', Palatino, Georgia, serif;
+      --font-ui:      'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono:    'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+
+      --radius-sm:    6px;
+      --radius-md:    10px;
+      --radius-lg:    14px;
+      --ease:         cubic-bezier(0.4, 0, 0.2, 1);
+      --duration:     0.2s;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: var(--font-ui);
+      background: var(--bg-warm);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #app { display: flex; flex-direction: column; height: 100vh; }
+
+    /* ── Header ────────────────────────────────────────── */
+    header {
+      background: var(--bg-deep);
+      color: var(--text-inverse);
+      padding: 0 24px;
+      height: 52px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0; z-index: 100; position: relative;
+    }
+    header::after {
+      content: '';
+      position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(200,121,65,0.3), transparent);
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 28px; height: 28px;
+      background: var(--accent); border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.9rem;
+      box-shadow: 0 2px 8px rgba(200,121,65,0.3);
+    }
+    .brand h1 {
+      font-family: var(--font-display);
+      font-size: 1.05rem; font-weight: 600; letter-spacing: 0.01em;
+    }
+    .brand h1 span {
+      color: var(--text-inv-muted); font-weight: 300; margin-left: 2px;
+    }
+
+    .header-controls { display: flex; align-items: center; gap: 4px; }
+
+    /* ── Buttons ───────────────────────────────────────── */
+    .btn {
+      font-family: var(--font-ui);
+      font-size: 0.78rem; font-weight: 500;
+      padding: 6px 12px;
+      border: 1px solid var(--border-inv);
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.06);
+      color: var(--text-inverse);
+      cursor: pointer;
+      transition: all var(--duration) var(--ease);
+      display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap;
+    }
+    .btn:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.16); }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-accent:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    .btn-icon {
+      padding: 6px 8px; font-size: 0.85rem;
+      min-width: 32px; justify-content: center;
+    }
+    .btn-active {
+      background: rgba(200,121,65,0.2) !important;
+      border-color: var(--accent) !important;
+    }
+
+    .divider-v {
+      width: 1px; height: 20px;
+      background: var(--border-inv); margin: 0 4px;
+    }
+
+    /* ── Layout Panel ──────────────────────────────────── */
+    .layout-panel {
+      position: absolute;
+      top: 52px; right: 16px;
+      background: var(--bg-deep);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      width: 260px;
+      box-shadow: var(--shadow-lg);
+      z-index: 200;
+      display: none;
+    }
+    .layout-panel.visible { display: block; }
+
+    .layout-panel h3 {
+      font-size: 0.68rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--text-inv-muted);
+      margin-bottom: 10px;
+    }
+    .layout-panel h3:not(:first-child) { margin-top: 14px; }
+
+    .layout-options {
+      display: flex; gap: 4px;
+    }
+
+    .layout-opt {
+      flex: 1;
+      font-family: var(--font-ui);
+      font-size: 0.72rem; font-weight: 500;
+      padding: 7px 4px;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.04);
+      color: var(--text-inv-muted);
+      cursor: pointer;
+      transition: all var(--duration) var(--ease);
+      text-align: center;
+    }
+    .layout-opt:hover {
+      background: rgba(255,255,255,0.08);
+      color: var(--text-inverse);
+    }
+    .layout-opt.active {
+      background: rgba(200,121,65,0.2);
+      border-color: var(--accent);
+      color: var(--accent-hover);
+      font-weight: 600;
+    }
+
+    .layout-hint {
+      font-size: 0.7rem;
+      color: var(--text-inv-muted);
+      margin-top: 8px;
+      line-height: 1.4;
+      font-style: italic;
+      opacity: 0.7;
+    }
+
+    .fxl-badge {
+      display: inline-block;
+      font-size: 0.62rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 3px;
+      background: rgba(200,121,65,0.15);
+      color: var(--accent-hover);
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    /* ── Main ──────────────────────────────────────────── */
+    .main-area { display: flex; flex: 1; overflow: hidden; position: relative; }
+
+    /* ── Sidebar ───────────────────────────────────────── */
+    .sidebar {
+      width: 280px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; flex-shrink: 0;
+      transition: margin-left 0.3s var(--ease); z-index: 50;
+    }
+    .sidebar.collapsed { margin-left: -280px; }
+
+    .sidebar-header { padding: 16px 18px 12px; border-bottom: 1px solid var(--border); }
+    .sidebar-header h2 {
+      font-family: var(--font-ui);
+      font-size: 0.7rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--text-faint);
+    }
+
+    .toc-list { flex: 1; overflow-y: auto; padding: 6px 0; }
+    .toc-list::-webkit-scrollbar { width: 4px; }
+    .toc-list::-webkit-scrollbar-thumb { background: var(--text-faint); border-radius: 2px; }
+
+    .toc-item {
+      display: block; width: 100%; text-align: left;
+      padding: 9px 18px;
+      font-family: var(--font-ui);
+      font-size: 0.82rem; font-weight: 400;
+      color: var(--text-muted);
+      background: none; border: none;
+      border-left: 2px solid transparent;
+      cursor: pointer; transition: all var(--duration) var(--ease);
+      line-height: 1.45;
+    }
+    .toc-item:hover { background: rgba(200,121,65,0.04); color: var(--text-primary); }
+    .toc-item.active {
+      color: var(--accent); font-weight: 600;
+      background: var(--accent-soft);
+      border-left-color: var(--accent);
+    }
+    .toc-item.depth-1 { padding-left: 34px; font-size: 0.8rem; }
+    .toc-item.depth-2 { padding-left: 50px; font-size: 0.78rem; }
+
+    /* ── Reader ─────────────────────────────────────────── */
+    .reader-container {
+      flex: 1; display: flex; flex-direction: column;
+      overflow: hidden; position: relative;
+    }
+
+    #reader-viewport {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 20px 48px; overflow: hidden; position: relative;
+      background: radial-gradient(ellipse at 30% 20%, rgba(200,121,65,0.03), transparent 60%), var(--bg-warm);
+    }
+
+    #epub-area {
+      width: 100%; max-width: 820px; height: 100%;
+      background: var(--bg-page);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-page);
+      position: relative; overflow: hidden;
+      border: 1px solid var(--border-light);
+      transition: max-width 0.3s var(--ease);
+    }
+
+    /* Layout mode overrides */
+    #epub-area.layout-spread { max-width: 1200px; }
+    #epub-area.layout-scroll { overflow-y: auto; }
+    #epub-area.layout-fill {
+      max-width: none;
+      border-radius: 0;
+      border: none;
+      box-shadow: none;
+    }
+
+    /* ── Nav Arrows ────────────────────────────────────── */
+    .nav-arrow {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 40px; height: 72px;
+      background: rgba(28,28,30,0.03);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; color: var(--text-faint);
+      transition: all var(--duration) var(--ease); z-index: 10;
+    }
+    .nav-arrow:hover {
+      background: var(--accent-soft); color: var(--accent);
+      border-color: rgba(200,121,65,0.15);
+    }
+    .nav-arrow.prev { left: 6px; }
+    .nav-arrow.next { right: 6px; }
+
+    /* ── Footer ────────────────────────────────────────── */
+    footer {
+      background: var(--bg-deep);
+      color: var(--text-inv-muted);
+      padding: 0 24px; height: 32px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.72rem; flex-shrink: 0;
+    }
+    footer .meta {
+      font-family: var(--font-display); font-style: italic;
+      max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    footer .progress-text {
+      font-family: var(--font-mono); font-size: 0.68rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-bar-container {
+      flex: 1; max-width: 280px; height: 3px;
+      background: rgba(255,255,255,0.08); border-radius: 2px;
+      margin: 0 14px; overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%; background: var(--accent);
+      border-radius: 2px; width: 0%;
+      transition: width 0.5s var(--ease);
+    }
+
+    /* ── Welcome Screen ────────────────────────────────── */
+    .welcome-screen {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 200; padding: 40px; text-align: center;
+      transition: opacity 0.4s var(--ease);
+      background: radial-gradient(ellipse at 50% 30%, rgba(200,121,65,0.04), transparent 70%), var(--bg-warm);
+    }
+    .welcome-screen.hidden { opacity: 0; pointer-events: none; }
+
+    .welcome-icon {
+      width: 72px; height: 72px;
+      background: var(--bg-deep); border-radius: 18px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; margin-bottom: 20px;
+      box-shadow: 0 4px 20px rgba(26,26,46,0.2), 0 0 0 1px rgba(200,121,65,0.15);
+    }
+    .welcome-title {
+      font-family: var(--font-display);
+      font-size: 1.8rem; font-weight: 700;
+      color: var(--bg-deep); margin-bottom: 6px; letter-spacing: -0.01em;
+    }
+    .welcome-subtitle {
+      font-size: 0.92rem; color: var(--text-muted);
+      margin-bottom: 36px; font-weight: 400;
+    }
+
+    .load-options { display: flex; gap: 14px; width: 100%; max-width: 520px; }
+
+    .load-option {
+      flex: 1;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px 20px 20px; text-align: center;
+      cursor: pointer; transition: all 0.25s var(--ease);
+    }
+    .load-option:hover {
+      border-color: var(--accent);
+      box-shadow: var(--shadow-md), 0 0 0 3px var(--accent-soft);
+      transform: translateY(-2px);
+    }
+
+    .load-option .opt-icon {
+      width: 44px; height: 44px;
+      background: var(--accent-soft); border-radius: var(--radius-sm);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; margin-bottom: 12px;
+    }
+    .load-option h3 {
+      font-family: var(--font-display);
+      font-size: 0.95rem; font-weight: 600;
+      color: var(--text-primary); margin-bottom: 4px;
+    }
+    .load-option p { font-size: 0.78rem; color: var(--text-muted); line-height: 1.45; }
+
+    .url-input-row {
+      display: none; margin-top: 16px; gap: 8px;
+      width: 100%; max-width: 520px;
+    }
+    .url-input-row.visible { display: flex; }
+
+    .url-input-row input {
+      flex: 1; font-family: var(--font-mono); font-size: 0.8rem;
+      padding: 10px 14px;
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--bg-page); color: var(--text-primary); outline: none;
+      transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+    }
+    .url-input-row input:focus {
+      border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .url-input-row input::placeholder { color: var(--text-faint); }
+
+    /* ── Loading ───────────────────────────────────────── */
+    .loading-overlay {
+      position: absolute; inset: 0;
+      background: rgba(244,241,236,0.9);
+      backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center;
+      flex-direction: column; gap: 14px; z-index: 300;
+    }
+    .loading-overlay.visible { display: flex; }
+
+    .spinner {
+      width: 32px; height: 32px;
+      border: 2.5px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-text {
+      font-family: var(--font-display); font-style: italic;
+      color: var(--text-muted); font-size: 0.88rem;
+    }
+
+    /* ── Toast ─────────────────────────────────────────── */
+    .toast {
+      position: fixed; bottom: 52px; left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background: var(--bg-deep); color: var(--text-inverse);
+      padding: 10px 20px; border-radius: var(--radius-md);
+      font-size: 0.8rem; opacity: 0; pointer-events: none;
+      transition: all 0.3s var(--ease); z-index: 500;
+      max-width: 420px; text-align: center;
+      box-shadow: var(--shadow-lg);
+    }
+    .toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.error { background: #9e2a2a; }
+
+    /* ── Fullscreen tweaks ─────────────────────────────── */
+    :fullscreen #reader-viewport,
+    :-webkit-full-screen #reader-viewport {
+      padding: 8px;
+    }
+    :fullscreen header,
+    :-webkit-full-screen header { display: none; }
+    :fullscreen footer,
+    :-webkit-full-screen footer { display: none; }
+    :fullscreen .sidebar,
+    :-webkit-full-screen .sidebar { display: none; }
+
+    /* ── Responsive ────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .sidebar {
+        position: absolute; left: 0; top: 0; bottom: 0; z-index: 90;
+        box-shadow: 4px 0 24px rgba(0,0,0,0.08);
+      }
+      .sidebar.collapsed { margin-left: -280px; }
+      header h1 span { display: none; }
+      #reader-viewport { padding: 14px 12px; }
+      .welcome-screen { padding: 24px 16px; }
+      .welcome-title { font-size: 1.4rem; }
+      .load-options { flex-direction: column; }
+      .nav-arrow { width: 32px; height: 56px; }
+      .layout-panel { right: 4px; width: 240px; }
+    }
+
+    @media print {
+      header, footer, .sidebar, .nav-arrow { display: none !important; }
+      #reader-viewport { padding: 0; }
+    }
+
+    #file-input { display: none; }
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">📖</div>
+        <h1>Scholar Reader <span>· Lecteur EPUB</span></h1>
+      </div>
+      <div class="header-controls" id="reader-controls" style="display:none;">
+        <button class="btn btn-icon" id="btn-toc" title="Table des matières">☰</button>
+        <div class="divider-v"></div>
+        <button class="btn btn-icon" id="btn-font-down" title="Réduire la taille du texte">A−</button>
+        <button class="btn btn-icon" id="btn-font-up" title="Augmenter la taille du texte">A+</button>
+        <div class="divider-v"></div>
+        <button class="btn" id="btn-layout" title="Mise en page">⊞ Mise en page</button>
+        <button class="btn btn-icon" id="btn-fullscreen" title="Plein écran">⛶</button>
+        <div class="divider-v"></div>
+        <button class="btn" id="btn-open" title="Ouvrir un autre livre">📂 Ouvrir</button>
+      </div>
+    </header>
+
+    <!-- Layout settings panel -->
+    <div class="layout-panel" id="layout-panel">
+      <h3>Affichage des pages</h3>
+      <div class="layout-options" id="spread-options">
+        <button class="layout-opt active" data-spread="none">Simple</button>
+        <button class="layout-opt" data-spread="always">Double</button>
+        <button class="layout-opt" data-spread="auto">Auto</button>
+      </div>
+
+      <h3>Mode de défilement</h3>
+      <div class="layout-options" id="flow-options">
+        <button class="layout-opt active" data-flow="paginated">Pages</button>
+        <button class="layout-opt" data-flow="scrolled-doc">Défilement</button>
+      </div>
+
+      <h3>Taille de la zone</h3>
+      <div class="layout-options" id="fit-options">
+        <button class="layout-opt active" data-fit="normal">Standard</button>
+        <button class="layout-opt" data-fit="wide">Large</button>
+        <button class="layout-opt" data-fit="fill">Plein</button>
+      </div>
+
+      <div class="layout-hint" id="layout-hint">
+        Astuce : pour les livres au format paysage (BookCreator, etc.),
+        essayez « Simple + Plein » ou « Double + Large ».
+      </div>
+    </div>
+
+    <div class="main-area">
+      <aside class="sidebar collapsed" id="sidebar">
+        <div class="sidebar-header"><h2>Table des matières</h2></div>
+        <div class="toc-list" id="toc-list"></div>
+      </aside>
+
+      <div class="reader-container">
+        <div id="reader-viewport">
+          <div id="epub-area"></div>
+          <button class="nav-arrow prev" id="btn-prev" style="display:none;" title="Page précédente">◂</button>
+          <button class="nav-arrow next" id="btn-next" style="display:none;" title="Page suivante">▸</button>
+        </div>
+
+        <div class="welcome-screen" id="welcome-screen">
+          <div class="welcome-icon">📚</div>
+          <div class="welcome-title">Scholar Reader</div>
+          <div class="welcome-subtitle">Ouvrez un fichier EPUB pour commencer la lecture</div>
+          <div class="load-options">
+            <div class="load-option" id="opt-file" tabindex="0">
+              <div class="opt-icon">📁</div>
+              <h3>Ouvrir un fichier</h3>
+              <p>Sélectionnez un fichier .epub depuis votre ordinateur</p>
+            </div>
+            <div class="load-option" id="opt-url" tabindex="0">
+              <div class="opt-icon">🌐</div>
+              <h3>Ouvrir depuis une URL</h3>
+              <p>Chargez un .epub depuis une adresse web</p>
+            </div>
+          </div>
+          <div class="url-input-row" id="url-input-row">
+            <input type="text" id="url-input" placeholder="https://exemple.com/livre.epub" />
+            <button class="btn btn-accent" id="btn-load-url">Charger</button>
+          </div>
+        </div>
+
+        <div class="loading-overlay" id="loading-overlay">
+          <div class="spinner"></div>
+          <div class="loading-text" id="loading-text">Préparation du livre…</div>
+        </div>
+      </div>
+    </div>
+
+    <footer id="footer" style="display:none;">
+      <span class="meta" id="book-title-footer">—</span>
+      <div class="progress-bar-container"><div class="progress-bar" id="progress-bar"></div></div>
+      <span class="progress-text" id="progress-text">0 %</span>
+    </footer>
+  </div>
+
+  <input type="file" id="file-input" accept=".epub" />
+  <div class="toast" id="toast"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ── Polyfill: console.groupCollapsed / groupEnd ─────────────────
+    if (typeof console.groupCollapsed !== 'function') {
+      console.groupCollapsed = function () {
+        console.log('── ▸ ' + Array.prototype.join.call(arguments, ' ') + ' ──');
+      };
+    }
+    if (typeof console.groupEnd !== 'function') {
+      console.groupEnd = function () {
+        console.log('── ◂ ──────────────────');
+      };
+    }
+
+    // ── Logging ─────────────────────────────────────────────────────
+    var LOG = '[ScholarReader]';
+    function _ts() { return new Date().toISOString(); }
+    var log = {
+      info:  function() { var a = [LOG + ' ' + _ts()]; for (var i=0;i<arguments.length;i++) a.push(arguments[i]); console.log.apply(console, a); },
+      ok:    function() { var a = [LOG + ' ✓ ' + _ts()]; for (var i=0;i<arguments.length;i++) a.push(arguments[i]); console.log.apply(console, a); },
+      warn:  function() { var a = [LOG + ' ⚠ ' + _ts()]; for (var i=0;i<arguments.length;i++) a.push(arguments[i]); console.warn.apply(console, a); },
+      error: function() { var a = [LOG + ' ✖ ' + _ts()]; for (var i=0;i<arguments.length;i++) a.push(arguments[i]); console.error.apply(console, a); },
+      group: function(label) { console.groupCollapsed(LOG + ' ▸ ' + label); },
+      groupEnd: function() { console.groupEnd(); }
+    };
+
+    console.log(
+      '\n  📖  Scholar Reader — Lecteur EPUB\n' +
+      '  ─────────────────────────────────\n' +
+      '  Version 1.2 · ' + _ts() + '\n' +
+      '  En cas de problème, copiez TOUT le texte\n' +
+      '  de cette console (Ctrl+A puis Ctrl+C)\n' +
+      '  et envoyez-le à votre enseignant.\n'
+    );
+
+    log.group('Vérification de l\'environnement');
+    log.info('User Agent:', navigator.userAgent);
+    log.info('Plateforme:', navigator.platform);
+    log.info('En ligne:', navigator.onLine);
+    log.info('Service Worker supporté:', 'serviceWorker' in navigator);
+    log.info('API File supportée:', !!(window.File && window.FileReader));
+    log.info('API Fetch supportée:', typeof fetch === 'function');
+    log.info('JSZip chargé:', typeof JSZip !== 'undefined' ? 'oui' : '⚠ NON CHARGÉ');
+    log.info('epub.js chargé:', typeof ePub !== 'undefined' ? 'oui' : '⚠ NON CHARGÉ');
+    log.info('Fullscreen supporté:', !!(document.fullscreenEnabled || document.webkitFullscreenEnabled));
+    log.groupEnd();
+
+    if (typeof ePub === 'undefined') {
+      log.error('CRITIQUE : epub.js non chargé. Vérifiez la connexion internet et rechargez.');
+    }
+
+    // ── Service Worker ──────────────────────────────────────────────
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js')
+        .then(function(reg) {
+          log.ok('Service Worker enregistré. Portée :', reg.scope);
+          if (reg.active) log.info('SW actif — mode hors ligne disponible.');
+        })
+        .catch(function(err) {
+          log.warn('Échec SW :', err.message, '— pas de mode hors ligne.');
+        });
+    } else {
+      log.warn('Service Workers non supportés.');
+    }
+
+    // ── DOM ─────────────────────────────────────────────────────────
+    function $(sel) { return document.querySelector(sel); }
+    var welcomeScreen    = $('#welcome-screen');
+    var loadingOverlay   = $('#loading-overlay');
+    var loadingText      = $('#loading-text');
+    var readerControls   = $('#reader-controls');
+    var sidebar          = $('#sidebar');
+    var tocList          = $('#toc-list');
+    var epubArea         = $('#epub-area');
+    var btnPrev          = $('#btn-prev');
+    var btnNext          = $('#btn-next');
+    var footerEl         = $('#footer');
+    var progressBar      = $('#progress-bar');
+    var progressText     = $('#progress-text');
+    var bookTitleFooter  = $('#book-title-footer');
+    var fileInput        = $('#file-input');
+    var urlInput         = $('#url-input');
+    var urlInputRow      = $('#url-input-row');
+    var toastEl          = $('#toast');
+    var layoutPanel      = $('#layout-panel');
+    var layoutHint       = $('#layout-hint');
+
+    // ── State ───────────────────────────────────────────────────────
+    var book       = null;
+    var rendition  = null;
+    var fontSize   = 100;
+    var toastTimer = null;
+    var currentCfi = null;  // to restore position on re-render
+
+    // Current layout settings
+    var layout = {
+      spread: 'none',
+      flow:   'paginated',
+      fit:    'normal'
+    };
+    var isFixedLayout = false;
+
+    // ── Toast ───────────────────────────────────────────────────────
+    function showToast(msg, isError, duration) {
+      duration = duration || 4000;
+      toastEl.textContent = msg;
+      toastEl.className = 'toast visible' + (isError ? ' error' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function() { toastEl.className = 'toast'; }, duration);
+      if (isError) log.error('Toast :', msg);
+      else         log.info('Toast :', msg);
+    }
+
+    function showLoading(msg) {
+      loadingText.textContent = msg || 'Chargement…';
+      loadingOverlay.classList.add('visible');
+      log.info(msg);
+    }
+    function hideLoading() { loadingOverlay.classList.remove('visible'); }
+
+    // ── Re-render with current layout ───────────────────────────────
+    function applyLayout() {
+      if (!book) return;
+      log.group('Application de la mise en page');
+      log.info('Spread :', layout.spread);
+      log.info('Flow :', layout.flow);
+      log.info('Fit :', layout.fit);
+
+      // Save current position
+      if (rendition && rendition.location) {
+        try { currentCfi = rendition.location.start.cfi; } catch(e) { currentCfi = null; }
+      }
+
+      // Destroy old rendition
+      if (rendition) {
+        rendition.destroy();
+        rendition = null;
+      }
+      epubArea.innerHTML = '';
+
+      // Apply fit CSS class
+      epubArea.className = '';
+      if (layout.fit === 'wide')  epubArea.classList.add('layout-spread');
+      if (layout.fit === 'fill')  epubArea.classList.add('layout-fill');
+      if (layout.flow === 'scrolled-doc') epubArea.classList.add('layout-scroll');
+
+      // Determine max-width based on fit + spread
+      var maxW = '820px';
+      if (layout.fit === 'wide')  maxW = '1200px';
+      if (layout.fit === 'fill')  maxW = 'none';
+      if (layout.spread === 'always' && layout.fit === 'normal') maxW = '1100px';
+
+      // Re-create rendition
+      log.info('Recréation du rendu…');
+      rendition = book.renderTo(epubArea, {
+        width:  '100%',
+        height: '100%',
+        spread: layout.spread,
+        flow:   layout.flow,
+        allowScriptedContent: true
+      });
+
+      applyFontSize();
+      wireRenditionEvents();
+
+      // Restore position or go to start
+      var target = currentCfi || undefined;
+      log.info('Affichage à :', target || '(début)');
+      rendition.display(target).then(function() {
+        log.ok('Mise en page appliquée.');
+      }).catch(function(err) {
+        log.warn('Erreur lors de l\'affichage après changement de mise en page :', err.message);
+        rendition.display();
+      });
+
+      log.groupEnd();
+    }
+
+    // ── Wire rendition events (called on each re-render) ────────────
+    function wireRenditionEvents() {
+      rendition.on('relocated', function(location) {
+        var pct = book.locations ? Math.round((location.start.percentage || 0) * 100) : 0;
+        progressBar.style.width = pct + '%';
+        progressText.textContent = pct + ' %';
+        log.info('Déplacement → ' + location.start.cfi + '  (' + pct + ' %)');
+        highlightTocItem(location.start.href);
+      });
+      rendition.on('rendered', function(section) {
+        log.ok('Section rendue : ' + section.href);
+      });
+      rendition.on('displayError', function(err) {
+        log.error('Erreur d\'affichage :', err);
+        showToast('Erreur d\'affichage. Consultez la console.', true);
+      });
+    }
+
+    // ── Open Book ───────────────────────────────────────────────────
+    function openBook(source, label) {
+      log.group('Ouverture du livre — ' + label);
+      log.info('Type :', typeof source, source instanceof ArrayBuffer ? '(ArrayBuffer, ' + source.byteLength + ' octets)' : '');
+
+      if (rendition) { rendition.destroy(); rendition = null; }
+      if (book)      { book.destroy(); book = null; }
+      epubArea.innerHTML = '';
+      tocList.innerHTML = '';
+      isFixedLayout = false;
+      currentCfi = null;
+
+      // Reset layout to defaults
+      layout = { spread: 'none', flow: 'paginated', fit: 'normal' };
+      syncLayoutButtons();
+
+      showLoading('Analyse de la structure EPUB…');
+
+      try {
+        book = ePub(source);
+
+        book.loaded.metadata.then(function(meta) {
+          log.group('Métadonnées du livre');
+          log.info('Titre :', meta.title || '(sans titre)');
+          log.info('Auteur :', meta.creator || '(inconnu)');
+          log.info('Éditeur :', meta.publisher || '(inconnu)');
+          log.info('Langue :', meta.language || '(inconnue)');
+          log.info('Layout :', meta.layout || 'reflowable (par défaut)');
+          log.info('Orientation :', meta.orientation || '(non spécifiée)');
+          log.info('Spread :', meta.spread || '(non spécifié)');
+          log.groupEnd();
+
+          bookTitleFooter.textContent = meta.title || 'Sans titre';
+          document.title = (meta.title || 'Sans titre') + ' — Scholar Reader';
+
+          // ── Auto-detect fixed layout ──────────────────
+          if (meta.layout === 'pre-paginated') {
+            isFixedLayout = true;
+            log.ok('📐 Livre à mise en page fixe (fixed-layout / FXL) détecté !');
+            log.info('Ce type de livre (BookCreator, BD, magazines…) a des pages de taille fixe.');
+            log.info('Auto-ajustement : mode « Plein » activé pour un meilleur rendu.');
+
+            // Auto-set to fill mode for FXL
+            layout.fit = 'fill';
+
+            // If landscape orientation or spread hint, enable spread
+            if (meta.orientation === 'landscape' || meta.spread === 'landscape' || meta.spread === 'both') {
+              log.info('Orientation paysage détectée → mode double page activé.');
+              layout.spread = 'always';
+            }
+
+            syncLayoutButtons();
+            layoutHint.innerHTML =
+              '<span class="fxl-badge">FXL</span> Livre à mise en page fixe détecté. ' +
+              'Les réglages ont été adaptés automatiquement. ' +
+              'Ajustez si nécessaire.';
+
+            showToast('📐 Mise en page fixe détectée — affichage adapté.', false, 5000);
+          }
+        });
+
+        book.loaded.spine.then(function(spine) {
+          log.info('Spine : ' + spine.items.length + ' section(s).');
+
+          // Try to detect viewport dimensions from first spine item
+          if (spine.items.length > 0) {
+            var firstItem = spine.items[0];
+            if (firstItem.properties && firstItem.properties.indexOf('rendition:layout-pre-paginated') !== -1) {
+              log.info('Spine item 0 confirmé comme pre-paginated.');
+            }
+          }
+        });
+
+        book.ready.then(function() {
+          log.ok('Le livre est prêt.');
+          showLoading('Mise en page…');
+
+          rendition = book.renderTo(epubArea, {
+            width: '100%', height: '100%',
+            spread: layout.spread,
+            flow: layout.flow,
+            allowScriptedContent: true
+          });
+
+          // Apply fit CSS
+          epubArea.className = '';
+          if (layout.fit === 'wide') epubArea.classList.add('layout-spread');
+          if (layout.fit === 'fill') epubArea.classList.add('layout-fill');
+
+          applyFontSize();
+
+          book.loaded.navigation.then(function(nav) {
+            buildTOC(nav.toc);
+          });
+
+          wireRenditionEvents();
+
+          rendition.display().then(function() {
+            hideLoading();
+            welcomeScreen.classList.add('hidden');
+            readerControls.style.display = 'flex';
+            btnPrev.style.display = '';
+            btnNext.style.display = '';
+            footerEl.style.display = '';
+            log.ok('Livre ouvert avec succès ! Bonne lecture.');
+
+            // Try to detect viewport size from the rendered iframe
+            setTimeout(function() {
+              try {
+                var iframes = epubArea.querySelectorAll('iframe');
+                if (iframes.length > 0 && iframes[0].contentDocument) {
+                  var svgVp = iframes[0].contentDocument.querySelector('meta[name="viewport"]');
+                  var bodyEl = iframes[0].contentDocument.body;
+                  if (bodyEl) {
+                    var bw = bodyEl.scrollWidth;
+                    var bh = bodyEl.scrollHeight;
+                    if (bw && bh) {
+                      var ratio = bw / bh;
+                      log.info('Dimensions du contenu : ' + bw + '×' + bh + ' (ratio ' + ratio.toFixed(2) + ')');
+                      if (ratio > 1.2 && !isFixedLayout) {
+                        log.info('Contenu paysage détecté (ratio > 1.2). Essayez le mode « Plein » pour un meilleur rendu.');
+                        showToast('💡 Contenu paysage détecté — essayez Mise en page → Plein', false, 6000);
+                      }
+                    }
+                  }
+                }
+              } catch(e) { /* cross-origin or not ready */ }
+            }, 1500);
+
+          }).catch(function(err) {
+            hideLoading();
+            log.error('Impossible d\'afficher :', err.message);
+            showToast('Impossible d\'afficher : ' + err.message, true, 8000);
+          });
+
+          book.locations.generate(1024).then(function() {
+            log.ok('Positions : ' + book.locations.length() + ' repères.');
+          }).catch(function(e) {
+            log.warn('Positions non générées :', e.message);
+          });
+
+        }).catch(function(err) {
+          hideLoading();
+          log.error('Échec book.ready :', err.message, err.stack);
+          showToast('Impossible d\'ouvrir : ' + err.message, true, 8000);
+        });
+
+      } catch (err) {
+        hideLoading();
+        log.error('Échec ouverture :', err.message, err.stack);
+        showToast('Impossible d\'ouvrir : ' + err.message, true, 8000);
+      }
+
+      log.groupEnd();
+    }
+
+    // ── TOC ─────────────────────────────────────────────────────────
+    function buildTOC(items, depth) {
+      depth = depth || 0;
+      log.info('TdM : ' + items.length + ' élément(s), niveau ' + depth);
+      for (var i = 0; i < items.length; i++) {
+        var item = items[i];
+        var btn = document.createElement('button');
+        btn.className = 'toc-item' + (depth > 0 ? ' depth-' + Math.min(depth, 2) : '');
+        btn.textContent = item.label.trim();
+        btn.setAttribute('data-href', item.href);
+        (function(href) {
+          btn.addEventListener('click', function() {
+            log.info('Clic TdM →', href);
+            rendition.display(href);
+          });
+        })(item.href);
+        tocList.appendChild(btn);
+        if (item.subitems && item.subitems.length) buildTOC(item.subitems, depth + 1);
+      }
+    }
+
+    function highlightTocItem(href) {
+      if (!href) return;
+      var base = href.split('#')[0];
+      var items = tocList.querySelectorAll('.toc-item');
+      for (var i = 0; i < items.length; i++) {
+        var elBase = (items[i].getAttribute('data-href') || '').split('#')[0];
+        if (elBase === base) items[i].classList.add('active');
+        else                 items[i].classList.remove('active');
+      }
+    }
+
+    // ── Font ────────────────────────────────────────────────────────
+    function applyFontSize() {
+      if (!rendition) return;
+      rendition.themes.fontSize(fontSize + '%');
+      log.info('Taille de police : ' + fontSize + ' %');
+    }
+
+    // ── Layout panel & buttons ──────────────────────────────────────
+    function syncLayoutButtons() {
+      // Spread
+      var spreadBtns = document.querySelectorAll('#spread-options .layout-opt');
+      for (var i = 0; i < spreadBtns.length; i++) {
+        if (spreadBtns[i].getAttribute('data-spread') === layout.spread)
+          spreadBtns[i].classList.add('active');
+        else
+          spreadBtns[i].classList.remove('active');
+      }
+      // Flow
+      var flowBtns = document.querySelectorAll('#flow-options .layout-opt');
+      for (var j = 0; j < flowBtns.length; j++) {
+        if (flowBtns[j].getAttribute('data-flow') === layout.flow)
+          flowBtns[j].classList.add('active');
+        else
+          flowBtns[j].classList.remove('active');
+      }
+      // Fit
+      var fitBtns = document.querySelectorAll('#fit-options .layout-opt');
+      for (var k = 0; k < fitBtns.length; k++) {
+        if (fitBtns[k].getAttribute('data-fit') === layout.fit)
+          fitBtns[k].classList.add('active');
+        else
+          fitBtns[k].classList.remove('active');
+      }
+    }
+
+    // Spread options
+    var spreadOpts = document.querySelectorAll('#spread-options .layout-opt');
+    for (var si = 0; si < spreadOpts.length; si++) {
+      (function(btn) {
+        btn.addEventListener('click', function() {
+          layout.spread = btn.getAttribute('data-spread');
+          log.info('Changement spread →', layout.spread);
+          syncLayoutButtons();
+          applyLayout();
+        });
+      })(spreadOpts[si]);
+    }
+
+    // Flow options
+    var flowOpts = document.querySelectorAll('#flow-options .layout-opt');
+    for (var fi = 0; fi < flowOpts.length; fi++) {
+      (function(btn) {
+        btn.addEventListener('click', function() {
+          layout.flow = btn.getAttribute('data-flow');
+          log.info('Changement flow →', layout.flow);
+          syncLayoutButtons();
+          applyLayout();
+        });
+      })(flowOpts[fi]);
+    }
+
+    // Fit options
+    var fitOpts = document.querySelectorAll('#fit-options .layout-opt');
+    for (var fii = 0; fii < fitOpts.length; fii++) {
+      (function(btn) {
+        btn.addEventListener('click', function() {
+          layout.fit = btn.getAttribute('data-fit');
+          log.info('Changement fit →', layout.fit);
+          syncLayoutButtons();
+          applyLayout();
+        });
+      })(fitOpts[fii]);
+    }
+
+    // Toggle layout panel
+    $('#btn-layout').addEventListener('click', function(e) {
+      e.stopPropagation();
+      layoutPanel.classList.toggle('visible');
+      log.info('Panneau mise en page ' + (layoutPanel.classList.contains('visible') ? 'ouvert' : 'fermé'));
+    });
+    // Close on outside click
+    document.addEventListener('click', function(e) {
+      if (!layoutPanel.contains(e.target) && e.target !== $('#btn-layout')) {
+        layoutPanel.classList.remove('visible');
+      }
+    });
+
+    // ── Fullscreen ──────────────────────────────────────────────────
+    $('#btn-fullscreen').addEventListener('click', function() {
+      var el = document.documentElement;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        log.info('Passage en plein écran.');
+        if (el.requestFullscreen) el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      } else {
+        log.info('Sortie du plein écran.');
+        if (document.exitFullscreen) document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      }
+    });
+
+    // ── Events ──────────────────────────────────────────────────────
+    $('#opt-file').addEventListener('click', function() {
+      log.info('Choix : « Ouvrir un fichier ».'); fileInput.click();
+    });
+    $('#opt-file').addEventListener('keydown', function(e) { if (e.key === 'Enter') fileInput.click(); });
+
+    fileInput.addEventListener('change', function(e) {
+      var file = e.target.files[0];
+      if (!file) { log.warn('Sélection annulée.'); return; }
+      log.info('Fichier : "' + file.name + '" (' + (file.size / 1024).toFixed(1) + ' Ko)');
+      showLoading('Lecture de « ' + file.name + ' »…');
+      var reader = new FileReader();
+      reader.onload = function(evt) {
+        log.ok('Fichier lu (' + evt.target.result.byteLength + ' octets).');
+        openBook(evt.target.result, file.name);
+      };
+      reader.onerror = function() {
+        log.error('Erreur FileReader :', reader.error);
+        hideLoading();
+        showToast('Impossible de lire le fichier.', true);
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    $('#opt-url').addEventListener('click', function() {
+      log.info('Choix : « Ouvrir depuis une URL ».');
+      urlInputRow.classList.toggle('visible');
+      if (urlInputRow.classList.contains('visible')) urlInput.focus();
+    });
+    $('#opt-url').addEventListener('keydown', function(e) { if (e.key === 'Enter') $('#opt-url').click(); });
+
+    $('#btn-load-url').addEventListener('click', function() { loadFromURL(); });
+    urlInput.addEventListener('keydown', function(e) { if (e.key === 'Enter') loadFromURL(); });
+
+    function loadFromURL() {
+      var url = urlInput.value.trim();
+      if (!url) { showToast('Veuillez saisir une URL.', true); return; }
+      log.info('Chargement depuis :', url);
+      showLoading('Téléchargement de l\'EPUB…');
+      fetch(url).then(function(resp) {
+        log.info('HTTP : ' + resp.status + ' ' + resp.statusText);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.arrayBuffer();
+      }).then(function(buffer) {
+        log.ok('Téléchargement : ' + buffer.byteLength + ' octets.');
+        openBook(buffer, url);
+      }).catch(function(err) {
+        hideLoading();
+        log.error('Échec téléchargement :', err.message);
+        showToast('Impossible de télécharger : ' + err.message, true, 8000);
+      });
+    }
+
+    // Navigation
+    btnPrev.addEventListener('click', function() { if (rendition) { log.info('← Précédent'); rendition.prev(); } });
+    btnNext.addEventListener('click', function() { if (rendition) { log.info('Suivant →'); rendition.next(); } });
+
+    document.addEventListener('keydown', function(e) {
+      if (!rendition) return;
+      if (e.key === 'ArrowLeft'  || e.key === 'PageUp')   { rendition.prev(); e.preventDefault(); }
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') { rendition.next(); e.preventDefault(); }
+      // F for fullscreen
+      if (e.key === 'f' || e.key === 'F') {
+        if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+          $('#btn-fullscreen').click();
+          e.preventDefault();
+        }
+      }
+    });
+
+    function bindIframeKeys() {
+      try {
+        var iframes = epubArea.querySelectorAll('iframe');
+        for (var i = 0; i < iframes.length; i++) {
+          if (iframes[i].contentDocument) {
+            iframes[i].contentDocument.addEventListener('keydown', function(e) {
+              if (e.key === 'ArrowLeft'  || e.key === 'PageUp')   { rendition.prev(); e.preventDefault(); }
+              if (e.key === 'ArrowRight' || e.key === 'PageDown') { rendition.next(); e.preventDefault(); }
+            });
+          }
+        }
+      } catch (ex) { /* cross-origin */ }
+    }
+    var observer = new MutationObserver(bindIframeKeys);
+    observer.observe(epubArea, { childList: true, subtree: true });
+
+    // Sidebar
+    $('#btn-toc').addEventListener('click', function() {
+      sidebar.classList.toggle('collapsed');
+      log.info('TdM ' + (sidebar.classList.contains('collapsed') ? 'fermée' : 'ouverte'));
+    });
+
+    // Font
+    $('#btn-font-down').addEventListener('click', function() { fontSize = Math.max(60, fontSize - 10); applyFontSize(); });
+    $('#btn-font-up').addEventListener('click', function() { fontSize = Math.min(200, fontSize + 10); applyFontSize(); });
+
+    // Open another
+    $('#btn-open').addEventListener('click', function() {
+      log.info('Retour à l\'accueil.');
+      welcomeScreen.classList.remove('hidden');
+      readerControls.style.display = 'none';
+      btnPrev.style.display = 'none';
+      btnNext.style.display = 'none';
+      footerEl.style.display = 'none';
+      layoutPanel.classList.remove('visible');
+      urlInputRow.classList.remove('visible');
+      fileInput.value = '';
+    });
+
+    // ── Global error handlers ───────────────────────────────────────
+    window.addEventListener('error', function(e) {
+      log.error('Erreur non interceptée :', e.message, '| Fichier :', e.filename, '| Ligne :', e.lineno);
+    });
+    window.addEventListener('unhandledrejection', function(e) {
+      log.error('Promesse rejetée :', e.reason);
+    });
+    window.addEventListener('online',  function() { log.ok('Réseau : connexion rétablie.'); });
+    window.addEventListener('offline', function() { log.warn('Réseau : HORS LIGNE.'); });
+
+    log.ok('Application initialisée. En attente de l\'ouverture d\'un livre.');
+
+  })();
+  </script>
+</body>
+</html>
